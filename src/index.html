@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; frame-src * blob: data:; child-src * blob: data:;" />
+  <title>PokeDeck</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>PokeDeck</div>
+
+    <div class="tabs" id="tabs"></div>
+
+    <div class="spacer"></div>
+
+    <div class="tools">
+      <button class="btn" id="btn-mode" title="Alternar grade / foco (Ctrl+G)">Grade</button>
+      <button class="btn" id="btn-thumbs" title="Mostrar ou esconder as miniaturas (Ctrl+T)">Miniaturas</button>
+      <button class="btn" id="btn-guide" title="Guia do PokeIdle (Ctrl+H)">Guia</button>
+      <button class="btn" id="btn-reload-all" title="Recarregar todas (Ctrl+Shift+R)">&#8635; Todas</button>
+      <button class="btn" id="btn-mute-all" title="Silenciar / dessilenciar todas (Ctrl+Shift+M)">&#128263; Todas</button>
+      <button class="btn" id="btn-awake" title="Impedir que a tela durma">&#9728; Nao dormir</button>
+      <button class="btn icon" id="btn-help" title="Atalhos e ajuda">?</button>
+    </div>
+  </header>
+
+  <div class="work">
+    <main class="stage" id="stage">
+      <div class="empty hidden" id="empty">
+        <h2>Nenhuma conta ligada</h2>
+        <p>Clique numa das abas apagadas ali em cima para ligar uma conta.</p>
+      </div>
+    </main>
+
+    <div class="resizer hidden" id="resizer" title="Arraste para mudar a largura"></div>
+
+    <aside class="guide hidden" id="guide">
+      <div class="guide-head">
+        <select id="guide-section" title="Secao do guia">
+          <option value="#hunt">Hunt</option>
+          <option value="#pokedex">Pokedex</option>
+          <option value="#xp">Calculadora de XP</option>
+          <option value="#mercado">Mercado</option>
+          <option value="#precificar">Precificar</option>
+          <option value="#vale-a-pena">Vale a pena?</option>
+          <option value="#tier">Tier List</option>
+          <option value="#wishlist">Shiny WishList</option>
+          <option value="#guias">Guias</option>
+          <option value="#pvp-mensal">PvP Mensal</option>
+          <option value="#home">Inicio</option>
+        </select>
+        <div class="acts">
+          <button id="guide-reload" title="Recarregar">&#8635;</button>
+          <button id="guide-zoom-out" title="Zoom -">&minus;</button>
+          <button id="guide-zoom-in" title="Zoom +">+</button>
+          <button id="guide-close" title="Fechar o guia">&times;</button>
+        </div>
+      </div>
+      <div class="guide-body" id="guide-body"></div>
+    </aside>
+  </div>
+
+  <div class="drag-shield hidden" id="drag-shield"></div>
+
+  <div class="ctx hidden" id="ctx" role="menu"></div>
+
+  <div class="overlay hidden" id="overlay">
+    <div class="modal" id="modal">
+      <h3 id="modal-title">Renomear</h3>
+      <p class="help-note hidden" id="modal-note"></p>
+      <input type="text" id="modal-input" maxlength="24" spellcheck="false" />
+      <div class="modal-actions">
+        <button class="btn" id="modal-cancel">Cancelar</button>
+        <button class="btn primary" id="modal-ok">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="help hidden" id="help">
+    <div class="help-head">
+      <strong>Atalhos</strong>
+      <button class="btn icon" id="help-close" title="Fechar">&times;</button>
+    </div>
+    <ul>
+      <li><kbd>Ctrl</kbd>+<kbd>1</kbd>..<kbd>4</kbd><span>Ampliar a conta (de novo volta para a grade)</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>G</kbd><span>Grade / foco</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>H</kbd><span>Abre ou fecha o guia (pokeidleguide.io)</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>T</kbd><span>Esconder ou mostrar as miniaturas</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>R</kbd><span>Recarregar a conta ativa</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd><span>Recarregar todas</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>M</kbd><span>Silenciar a conta ativa</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd><span>Silenciar todas</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd><span>Zoom da conta ativa</span></li>
+    </ul>
+    <p class="help-note">
+      Botao direito na aba de uma conta: renomear, sair da conta (apagar dados daquela
+      sessao), janela propria e desligar.
+    </p>
+    <p class="help-note">
+      Cada conta tem sessao propria e separada, entao o login de uma nao enxerga o da outra.
+      O app so organiza as janelas do jogo: ele nao clica, nao joga e nao automatiza nada por voce.
+    </p>
+    <p class="help-note" id="help-path"></p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0" />
+    <p class="help-note">
+      <strong>Diagnostico:</strong> gera um arquivo com a estrutura da pagina da conta ativa
+      e dos campos do guia. Serve para montar a integracao automatica (Pokemon em batalha e
+      nivel de treinador). Senhas e tokens sao omitidos, mas confira o arquivo antes de enviar.
+    </p>
+    <button class="btn" id="btn-diag">Gerar diagnostico</button>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0" />
+    <p class="help-note">
+      <strong>Extensoes</strong> — coloque cada extensao do Chrome (descompactada, com o
+      manifest.json dentro) numa pasta propria dentro de <em>extensoes</em>. Elas sao
+      carregadas nas 4 contas quando o app abre.
+    </p>
+    <div class="help-note" id="ext-status">—</div>
+    <button class="btn primary" id="btn-ext-install">Instalar extensao de arquivo</button>
+    <button class="btn" id="btn-ext-folder">Abrir pasta</button>
+  </aside>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

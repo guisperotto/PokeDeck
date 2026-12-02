@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; frame-src * blob: data:; child-src * blob: data:;" />
+  <title>PokeDeck</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><span id="title">Conta</span></div>
+    <div class="spacer"></div>
+    <div class="tools">
+      <button class="btn" id="reload" title="Recarregar">&#8635;</button>
+      <button class="btn" id="mute" title="Som">Som</button>
+      <button class="btn" id="zoom-out" title="Zoom -">&minus;</button>
+      <button class="btn" id="zoom" title="Zoom 100%">100%</button>
+      <button class="btn" id="zoom-in" title="Zoom +">+</button>
+    </div>
+  </header>
+  <main class="stage" id="stage"></main>
+  <script src="view.js"></script>
+</body>
+</html>
