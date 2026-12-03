@@ -19,6 +19,21 @@ separados, como se fossem 4 navegadores diferentes.
   (`backgroundThrottling`, timer throttling, renderer backgrounding), que são o motivo de
   uma aba parada "travar" o jogo idle. Quando você esconde as miniaturas, as contas vão para
   fora da tela **em tamanho normal**, em vez de serem removidas do layout.
+- **Tamanho original (`Ctrl+L`)**: o pokeidle.io troca para um layout estreito abaixo de
+  1281 px de largura, e é por isso que quatro quadrantes do mesmo tamanho ficavam
+  esquisitos. Com **Tamanho original** ligado (o padrão), cada conta enxerga 1300 px de
+  largura — o layout largo do jogo — mesmo num quadrante de 700 px. Isso é feito com o zoom
+  do Chromium, não esticando a imagem, então o texto continua nítido. No botão **?**
+  (*Atalhos e ajuda*) dá para escolher a largura (1281 a 1920): quanto maior, mais jogo cabe
+  na tela e menor ele fica.
+- **Miniaturas são prévias**: no modo foco, as miniaturas da direita usam o layout estreito
+  do jogo, não o tamanho original. Além de ficar mais legível nesse tamanho, rende cerca de
+  **38% mais quadros** — manter 1300 px de largura numa miniatura de 270 px é o desenho mais
+  caro do app.
+- **Travando?** Abra o **?** e veja a linha *Aceleração de vídeo*. Se estiver desligada, o
+  Chromium está desenhando na CPU (atualizar o driver de vídeo costuma resolver). A outra
+  saída é desligar o **Tamanho original** com `Ctrl+L`: ele custa cerca de 20% dos quadros,
+  porque o jogo é desenhado na medida do viewport virtual.
 - **Por conta:** renomear, recarregar, silenciar, zoom, ligar/desligar (libera memória,
   mantendo o login) e abrir em **janela própria**.
 - **Login com Google/Discord funciona**: os popups de login abrem dentro do app, na mesma
@@ -61,7 +76,26 @@ npm run dist:mac     # macOS: .dmg
 npm run dist:linux   # Linux: AppImage
 ```
 
-Os arquivos saem na pasta `dist/`.
+Os arquivos saem na pasta `dist/`. No Windows saem dois: o instalador
+`PokeDeck Setup 1.0.0.exe` e o portátil `PokeDeck 1.0.0.exe`, que roda sem instalar.
+
+Dois avisos conhecidos no Windows:
+
+- O SmartScreen reclama porque o app não é assinado: *Mais informações* → *Executar assim
+  mesmo*.
+- Se o build parar em `Cannot create symbolic link ... libcrypto.dylib`, é o
+  electron-builder tentando extrair arquivos de macOS. Ligue o **Modo de Desenvolvedor** do
+  Windows (Configurações → Privacidade e segurança → Para desenvolvedores), ou extraia o
+  cache à mão, ignorando os symlinks:
+
+  ```powershell
+  $cache = "$env:LOCALAPPDATA\electron-builder\Cache\winCodeSign"
+  $url = "https://github.com/electron-userland/electron-builder-binaries/releases/download/winCodeSign-2.6.0/winCodeSign-2.6.0.7z"
+  Invoke-WebRequest $url -OutFile "$cache\winCodeSign-2.6.0.7z"
+  .\node_modules\7zip-bin\win\x64\7za.exe x -y "$cache\winCodeSign-2.6.0.7z" "-o$cache\winCodeSign-2.6.0"
+  ```
+
+  Ele reclama de 2 symlinks e segue: são arquivos de macOS, inúteis aqui.
 
 ---
 
@@ -73,6 +107,7 @@ Os arquivos saem na pasta `dist/`.
 | `Ctrl` + `G` | Alterna grade / foco |
 | `Ctrl` + `H` | Abre ou fecha o painel do guia |
 | `Ctrl` + `T` | Esconde ou mostra as miniaturas |
+| `Ctrl` + `L` | Liga/desliga o tamanho original (1300 px de viewport por conta) |
 | `Ctrl` + `R` | Recarrega a conta ativa |
 | `Ctrl` + `Shift` + `R` | Recarrega todas |
 | `Ctrl` + `M` | Silencia a conta ativa |
@@ -115,6 +150,8 @@ src/style.css  tema
 
 `POKEDECK_URL` troca o endereço que o app abre (padrão `https://pokeidle.io/app`).
 `POKEDECK_DEBUG=1` mostra no terminal os erros da interface e das contas.
+
+O tamanho original fica salvo em `deck.json`, na chave `fit` (`on` e `w`).
 
 ---
 

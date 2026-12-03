@@ -9,8 +9,8 @@
   --accent-2: #4f8cff;
   --danger: #ef5d5d;
   --ok: #3fcf8e;
-  --thumb-w: 320px;
-  --radius: 10px;
+  --thumb-w: 272px;
+  --radius: 7px;
 }
 
 * { box-sizing: border-box; }
@@ -34,8 +34,8 @@ body { display: flex; flex-direction: column; }
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 10px;
+  height: 38px;
+  padding: 0 8px;
   background: var(--bg-2);
   border-bottom: 1px solid var(--line);
   flex: 0 0 auto;
@@ -122,8 +122,8 @@ body { display: flex; flex-direction: column; }
   position: relative;
   flex: 1 1 auto;
   display: grid;
-  gap: 6px;
-  padding: 6px;
+  gap: 3px;
+  padding: 3px;
   min-height: 0;
 }
 
@@ -154,8 +154,8 @@ body { display: flex; flex-direction: column; }
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
-  padding: 0 6px 0 10px;
+  height: 24px;
+  padding: 0 4px 0 8px;
   background: var(--bg-3);
   border-bottom: 1px solid var(--line);
   flex: 0 0 auto;
@@ -181,10 +181,26 @@ body { display: flex; flex-direction: column; }
 .slot-head .acts button:hover { background: #2b3243; color: var(--fg); }
 .slot-head .acts button.danger:hover { background: #40242b; color: var(--danger); }
 
-.slot-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; background: #0b0d13; }
+.slot-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; background: #0b0d13; }
 .slot-body webview { flex: 1 1 auto; width: 100%; height: 100%; }
 
-.slot.thumb .slot-head { height: 24px; font-size: 11px; }
+/* Viewport virtual: o webview fica num tamanho fixo de desktop e o wrapper e
+   reduzido com transform, para o jogo montar o layout largo mesmo num quadrante
+   pequeno. O tamanho e a escala vem do JS (applyFit), nao daqui. */
+.fit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  display: flex;
+  background: #0b0d13;
+}
+
+.fit webview { flex: 1 1 auto; width: 100%; height: 100%; }
+
+.slot.thumb .slot-head { height: 21px; font-size: 11px; }
 .slot.thumb .slot-head .acts button:nth-child(n+4) { display: none; }
 
 .veil {
@@ -292,7 +308,7 @@ body { display: flex; flex-direction: column; }
 
 .help {
   position: fixed;
-  right: 10px; top: 50px;
+  right: 10px; top: 44px;
   z-index: 55;
   width: 360px;
   padding: 14px;
@@ -318,6 +334,20 @@ kbd {
 
 .help-note { color: var(--fg-dim); font-size: 12px; margin: 8px 0 0; }
 
+.fit-size {
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 6px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+}
+
+.fit-size:disabled { opacity: .5; }
+
+
 /* --------------------------- painel do guia ----------------------- */
 
 .work { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; }
@@ -325,7 +355,7 @@ kbd {
 
 .resizer {
   flex: 0 0 auto;
-  width: 5px;
+  width: 4px;
   cursor: col-resize;
   background: var(--line);
 }

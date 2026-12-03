@@ -39,6 +39,9 @@ function defaultConfig() {
     thumbs: true,
     keepAwake: false,
     guide: { open: false, width: 380, url: 'https://pokeidleguide.io/#hunt', zoom: 1 },
+    // Viewport virtual: cada conta enxerga fit.w px de largura, via zoom do
+    // Chromium (ver nota em src/renderer.js).
+    fit: { on: true, w: 1300 },
     window: { width: 1440, height: 900 },
     slots: Array.from({ length: MAX_SLOTS }, (_, i) => ({
       name: `Conta ${i + 1}`,
@@ -58,6 +61,7 @@ function readConfig() {
     cfg.slots = base.slots.map((s, i) => ({ ...s, ...(saved.slots?.[i] || {}) }));
     cfg.window = { ...base.window, ...(saved.window || {}) };
     cfg.guide = { ...base.guide, ...(saved.guide || {}) };
+    cfg.fit = { ...base.fit, ...(saved.fit || {}) };
     return cfg;
   } catch {
     return defaultConfig();
@@ -90,6 +94,7 @@ function parseShortcut(input) {
   if (key === 'r') return { action: shift ? 'reload-all' : 'reload' };
   if (key === 'm') return { action: shift ? 'mute-all' : 'mute' };
   if (key === 't') return { action: 'thumbs' };
+  if (key === 'l') return { action: 'fit' };
   if (key === '0') return { action: 'zoom-reset' };
   if (key === '+' || key === '=') return { action: 'zoom-in' };
   if (key === '-' || key === '_') return { action: 'zoom-out' };
@@ -200,12 +205,15 @@ function createDetachedWindow({ index, partition, name, muted, zoom }) {
 
   attachWebviewPrefs(win.webContents);
 
+  const cfg = readConfig();
   const query = new URLSearchParams({
     partition,
     name,
     url: GAME_URL,
     muted: muted ? '1' : '0',
     zoom: String(zoom || 1),
+    fit: cfg.fit.on ? '1' : '0',
+    fw: String(cfg.fit.w),
   });
   win.loadFile(path.join(__dirname, 'src', 'view.html'), { search: `?${query.toString()}` });
 
@@ -264,6 +272,22 @@ ipcMain.handle('diag:save', (_e, data) => {
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
   try { shell.showItemInFolder(file); } catch { /* sem gerenciador de arquivos */ }
   return file;
+});
+
+/* Estado da aceleracao de video. Sem GPU, o Chromium desenha tudo na CPU e o
+   modo "tamanho original" (que rasteriza na medida do viewport virtual) fica
+   caro. Serve para o usuario saber se o travamento vem dai. */
+ipcMain.handle('gpu:status', () => {
+  let st = {};
+  try { st = app.getGPUFeatureStatus() || {}; } catch { /* sem info */ }
+  const comp = String(st.gpu_compositing || '');
+  const rast = String(st.rasterization || '');
+  return {
+    acelerado: comp.startsWith('enabled') || rast.startsWith('enabled'),
+    compositing: comp || 'desconhecido',
+    rasterizacao: rast || 'desconhecido',
+    tudo: st,
+  };
 });
 
 ipcMain.handle('shell:open', (_e, url) => {

@@ -8,6 +8,16 @@ const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.6;
 const ZOOM_STEP = 0.1;
 
+/* Viewports virtuais oferecidos no painel "?". O jogo troca para o layout
+   estreito quando o viewport fica estreito. */
+/* O pokeidle.io vira o layout em (min-width: 1281px) / (max-width: 1280px), e tem
+   ajustes finos em 1440, 1600 e 2100. Por isso nada abaixo de 1281 aqui: seria
+   pedir o layout estreito de volta. 1300 da uma folga e mantem o jogo o maior
+   possivel na tela. */
+const FIT_SIZES = [1281, 1300, 1366, 1440, 1600, 1920];
+const FIT_MIN = 1281;
+const FIT_FALLBACK = { on: true, w: 1300 };
+
 let info = null;
 let cfg = null;
 let saveTimer = null;
@@ -38,10 +48,13 @@ async function init() {
   $('help-path').textContent = `Logins e configuracao ficam em: ${info.dataPath}`;
 
   ensureGuideDefaults();
+  ensureFitDefaults();
+  buildFitOptions();
   buildCards();
   bindUi();
   bindResizer();
   applyGuide();
+  window.addEventListener('resize', scheduleFit);
 
   for (let i = 0; i < MAX; i++) if (cfg.slots[i].on) mountView(i);
   render();
@@ -70,17 +83,24 @@ function buildCards() {
         </div>
       </div>
       <div class="slot-body">
+        <div class="fit" data-role="fit"></div>
         <div class="veil hidden" data-role="veil"></div>
       </div>`;
 
     els.stage.appendChild(card);
     cards[i] = card;
+
+    // Mudou o tamanho do quadrante (janela, guia, troca de layout): recalcula a reducao.
+    if (window.ResizeObserver) {
+      new ResizeObserver(scheduleFit).observe(card.querySelector('.slot-body'));
+    }
   }
 
   els.stage.addEventListener('click', onStageClick);
 }
 
 function body(i) { return cards[i].querySelector('.slot-body'); }
+function fitBox(i) { return cards[i].querySelector('[data-role="fit"]'); }
 function veil(i) { return cards[i].querySelector('[data-role="veil"]'); }
 
 function showVeil(i, html) {
@@ -108,10 +128,14 @@ function mountView(i) {
     hideVeil(i);
     try { window.deck.registerGuest(wv.getWebContentsId()); } catch { /* ignora */ }
     applyAudio(i);
-    applyZoom(i);
+    applyFit(i);
   });
 
   wv.addEventListener('did-finish-load', () => hideVeil(i));
+
+  // Zoom o quanto antes: se o jogo carregar com o viewport estreito do quadrante,
+  // ele monta o layout estreito e so conserta no resize seguinte.
+  wv.addEventListener('did-start-loading', () => applyFit(i));
 
   wv.addEventListener('did-fail-load', (e) => {
     // Quadros internos da pagina (pixels de rastreio, anuncios) falham o tempo todo
@@ -124,8 +148,9 @@ function mountView(i) {
                  <button class="btn" data-act="retry">Tentar de novo</button>`);
   });
 
-  body(i).appendChild(wv);
+  fitBox(i).appendChild(wv);
   views[i] = wv;
+  applyFit(i);
 }
 
 function unmountView(i) {
@@ -135,13 +160,31 @@ function unmountView(i) {
   hideVeil(i);
 }
 
+/* Miniatura nao recebe viewport virtual: ela aparece com ~270 px, e manter o
+   layout largo ali custa caro (o Chromium rasteriza na medida do viewport
+   virtual, nao na do quadrante). Como miniatura e so previa, o layout estreito
+   do jogo serve - e ainda fica mais legivel nesse tamanho. */
+function fitAtivo(i) {
+  return !!cfg.fit.on && !cards[i].classList.contains("thumb");
+}
+
 function applyZoom(i) {
   const wv = views[i];
   if (!wv) return;
+
+  // No modo "tamanho original" quem manda e o viewport virtual: o zoom e
+  // calculado a partir do tamanho do quadrante (ver fitZoom) e ja inclui o
+  // zoom escolhido pelo usuario.
+  if (fitAtivo(i)) {
+    try { wv.setZoomFactor(fitZoom(i)); } catch { /* ainda nao pronto */ }
+    return;
+  }
+
   const isThumb = cards[i].classList.contains('thumb');
   const factor = cfg.slots[i].zoom * (isThumb ? THUMB_ZOOM : 1);
   try { wv.setZoomFactor(factor); } catch { /* ainda nao pronto */ }
 }
+
 
 function applyAudio(i) {
   const wv = views[i];
@@ -162,6 +205,7 @@ function render() {
   renderHeads();
   applyLayout();
   for (let i = 0; i < MAX; i++) { applyZoom(i); applyAudio(i); }
+  applyFitAll();
   renderTools();
   save();
 }
@@ -221,6 +265,99 @@ function applyLayout() {
   });
 }
 
+/* --------------------- viewport virtual (fit) ---------------------- */
+/* O pokeidle.io escolhe o layout pela LARGURA do viewport em px CSS, e e por
+   isso que quatro quadrantes do mesmo tamanho ficavam "esquisitos".
+   Truque: o <webview> fica com o tamanho real do quadrante e recebe
+   setZoomFactor(largura_do_quadrante / cfg.fit.w). O viewport em px CSS e o
+   tamanho fisico dividido pelo zoom, entao o jogo enxerga cfg.fit.w px de
+   largura - layout largo - e o texto e rasterizado na resolucao real, nitido.
+   NAO voltar para transform: scale(): tambem da o viewport certo, mas desenha
+   em cfg.fit.w e encolhe a imagem depois, e ai as letras ficam borradas.
+   Tambem nao adianta so encolher o elemento: ai o viewport encolhe junto. */
+
+const FIT_Z_MIN = 0.25;   // piso do Chromium: ele nao aplica menos que isso
+const FIT_Z_MAX = 5;
+
+let fitTimer = null;
+
+function ensureFitDefaults() {
+  cfg.fit = { ...FIT_FALLBACK, ...(cfg.fit || {}) };
+  cfg.fit.on = !!cfg.fit.on;
+  cfg.fit.w = clamp(Math.round(cfg.fit.w) || FIT_FALLBACK.w, FIT_MIN, 2560);
+  delete cfg.fit.fill;   // versoes antigas; hoje o quadrante e sempre preenchido
+  delete cfg.fit.h;
+}
+
+function buildFitOptions() {
+  const sel = $('fit-size');
+  sel.innerHTML = '';
+  const lista = FIT_SIZES.slice();
+  if (!lista.includes(cfg.fit.w)) lista.push(cfg.fit.w);
+  lista.sort((a, b) => a - b);
+  for (const w of lista) {
+    const opt = document.createElement('option');
+    opt.value = String(w);
+    opt.textContent = w + ' px de largura';
+    sel.appendChild(opt);
+  }
+}
+
+function scheduleFit() {
+  if (fitTimer) return;
+  fitTimer = requestAnimationFrame(() => { fitTimer = null; applyFitAll(); });
+}
+
+function applyFitAll() {
+  for (let i = 0; i < MAX; i++) applyFit(i);
+}
+
+/* Zoom que faz o viewport da conta medir cfg.fit.w px CSS de largura. O zoom
+   escolhido pelo usuario entra como multiplicador: 1,2 = letras maiores e
+   menos jogo na tela (viewport de cfg.fit.w / 1,2). */
+function fitZoom(i) {
+  const bw = body(i).clientWidth;
+  const zoomUsuario = cfg.slots[i].zoom || 1;
+  if (bw < 2) return zoomUsuario;
+  // Arredonda para BAIXO: zoom menor = viewport maior, entao o viewport nunca
+  // cai abaixo de cfg.fit.w. Um pixel a menos jogaria o jogo no media query
+  // (max-width: 1280px), que e o layout estreito.
+  const z = (bw / cfg.fit.w) * zoomUsuario;
+  return clamp(Math.floor(z * 1000) / 1000, FIT_Z_MIN, FIT_Z_MAX);
+}
+
+function applyFit(i) {
+  const card = cards[i];
+  const box = card && fitBox(i);
+  if (!box) return;
+
+  const solto = () => {
+    box.style.width = '';
+    box.style.height = '';
+    box.style.transform = '';
+  };
+
+  if (!fitAtivo(i)) { solto(); applyZoom(i); return; }
+
+  const el = body(i);
+  const bw = el.clientWidth;
+  const bh = el.clientHeight;
+  const alvo = (bw / cfg.fit.w) * (cfg.slots[i].zoom || 1);
+
+  if (bw < 2 || bh < 2 || alvo >= FIT_Z_MIN) { solto(); applyZoom(i); return; }
+
+  // Quadrante pequeno demais (miniatura): o Chromium nao desce de 25% de zoom,
+  // entao so o zoom nao chega no viewport pedido. Damos ao webview um tamanho
+  // MAIOR que o quadrante - o bastante para 25% de zoom dar cfg.fit.w px - e
+  // encolhemos a diferenca com transform. A reducao que sobra e pequena (perto
+  // de 1), entao quase nao borra, diferente de escalar os 1300 px inteiros.
+  const escala = alvo / FIT_Z_MIN;
+  box.style.width = Math.ceil(bw / escala) + 'px';
+  box.style.height = Math.ceil(bh / escala) + 'px';
+  box.style.transform = 'scale(' + (Math.floor(escala * 1000) / 1000) + ')';
+  applyZoom(i);
+}
+
 function renderTabs() {
   els.tabs.innerHTML = '';
   for (let i = 0; i < MAX; i++) {
@@ -269,6 +406,12 @@ function renderHeads() {
 function renderTools() {
   $('btn-mode').textContent = cfg.mode === 'focus' ? 'Foco' : 'Grade';
   $('btn-thumbs').classList.toggle('on', !!cfg.thumbs);
+  $('btn-fit').classList.toggle('on', !!cfg.fit.on);
+  $('btn-fit').title = cfg.fit.on
+    ? 'Tamanho original ligado: cada conta enxerga ' + cfg.fit.w + ' px de largura (Ctrl+L)'
+    : 'Tamanho original desligado: o jogo usa o tamanho real do quadrante (Ctrl+L)';
+  $('fit-size').value = String(cfg.fit.w);
+  $('fit-size').disabled = !cfg.fit.on;
   $('btn-awake').classList.toggle('on', !!cfg.keepAwake);
   const allMuted = cfg.slots.every((s) => s.muted);
   $('btn-mute-all').innerHTML = allMuted ? '&#128263; Todas' : '&#128266; Todas';
@@ -470,6 +613,15 @@ function bindUi() {
 
   $('btn-thumbs').addEventListener('click', () => { cfg.thumbs = !cfg.thumbs; render(); });
 
+  $('btn-fit').addEventListener('click', () => { cfg.fit.on = !cfg.fit.on; render(); });
+
+  $('fit-size').addEventListener('change', (ev) => {
+    const w = Number(ev.target.value);
+    if (w) cfg.fit.w = w;
+    ensureFitDefaults();
+    render();
+  });
+
   $('btn-reload-all').addEventListener('click', () => {
     for (const i of liveSlots()) if (views[i]) views[i].reload();
   });
@@ -521,7 +673,7 @@ function bindUi() {
 
   $('btn-help').addEventListener('click', () => {
     els.help.classList.toggle('hidden');
-    if (!els.help.classList.contains('hidden')) renderExtensoes();
+    if (!els.help.classList.contains('hidden')) { renderExtensoes(); renderVideo(); }
   });
   $('help-close').addEventListener('click', () => els.help.classList.add('hidden'));
 
@@ -559,6 +711,7 @@ function comboFromEvent(ev) {
   if (key === 'g') return { action: 'grid' };
   if (key === 'h') return { action: 'guide' };
   if (key === 't') return { action: 'thumbs' };
+  if (key === 'l') return { action: 'fit' };
   if (key === 'r') return { action: ev.shiftKey ? 'reload-all' : 'reload' };
   if (key === 'm') return { action: ev.shiftKey ? 'mute-all' : 'mute' };
   if (key === '0') return { action: 'zoom-reset' };
@@ -584,6 +737,9 @@ function runShortcut(combo) {
       return;
     case 'thumbs':
       $('btn-thumbs').click();
+      return;
+    case 'fit':
+      $('btn-fit').click();
       return;
     case 'reload-all':
       $('btn-reload-all').click();
@@ -682,6 +838,7 @@ function bindResizer() {
       const max = Math.max(300, window.innerWidth - 420);
       cfg.guide.width = Math.round(clamp(startW + (startX - e.clientX), 260, max));
       $('guide').style.width = `${cfg.guide.width}px`;
+      scheduleFit();
     };
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
@@ -791,9 +948,29 @@ async function renderExtensoes() {
   )).join('');
 }
 
+/* Mostra na ajuda se a placa de video esta acelerando. Sem aceleracao, o
+   Chromium rasteriza na CPU: o modo "tamanho original" fica caro e o jogo
+   pode travar. */
+async function renderVideo() {
+  const alvo = $('help-gpu');
+  if (!alvo) return;
+  let st = null;
+  try { st = await window.deck.gpuStatus(); } catch { /* versao antiga */ }
+  if (!st) { alvo.textContent = ''; return; }
+  alvo.textContent = st.acelerado
+    ? 'Aceleracao de video: ligada (a placa desenha o jogo).'
+    : 'Aceleracao de video: DESLIGADA - o Chromium esta desenhando na CPU ('
+      + st.rasterizacao + '). Isso deixa o jogo pesado, ainda mais com "Tamanho'
+      + ' original" ligado. Atualizar o driver de video costuma resolver.';
+}
+
 async function runDiagnostics() {
   const i = activeSlot();
-  const saida = { geradoEm: new Date().toISOString(), jogo: null, guia: null };
+  const saida = { geradoEm: new Date().toISOString(), video: null, jogo: null, guia: null };
+
+  // Aceleracao de video: sem ela o Chromium desenha na CPU e o modo "tamanho
+  // original" custa bem mais caro.
+  try { saida.video = await window.deck.gpuStatus(); } catch { saida.video = null; }
 
   if (i >= 0 && views[i]) {
     try { saida.jogo = await views[i].executeJavaScript(DIAG_GAME); } catch (e) { saida.jogo = { erro: String(e) }; }

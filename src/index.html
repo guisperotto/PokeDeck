@@ -18,6 +18,7 @@
     <div class="tools">
       <button class="btn" id="btn-mode" title="Alternar grade / foco (Ctrl+G)">Grade</button>
       <button class="btn" id="btn-thumbs" title="Mostrar ou esconder as miniaturas (Ctrl+T)">Miniaturas</button>
+      <button class="btn" id="btn-fit" title="Tamanho original (Ctrl+L)">Original</button>
       <button class="btn" id="btn-guide" title="Guia do PokeIdle (Ctrl+H)">Guia</button>
       <button class="btn" id="btn-reload-all" title="Recarregar todas (Ctrl+Shift+R)">&#8635; Todas</button>
       <button class="btn" id="btn-mute-all" title="Silenciar / dessilenciar todas (Ctrl+Shift+M)">&#128263; Todas</button>
@@ -88,6 +89,7 @@
       <li><kbd>Ctrl</kbd>+<kbd>G</kbd><span>Grade / foco</span></li>
       <li><kbd>Ctrl</kbd>+<kbd>H</kbd><span>Abre ou fecha o guia (pokeidleguide.io)</span></li>
       <li><kbd>Ctrl</kbd>+<kbd>T</kbd><span>Esconder ou mostrar as miniaturas</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>L</kbd><span>Tamanho original (viewport fixo reduzido para caber)</span></li>
       <li><kbd>Ctrl</kbd>+<kbd>R</kbd><span>Recarregar a conta ativa</span></li>
       <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd><span>Recarregar todas</span></li>
       <li><kbd>Ctrl</kbd>+<kbd>M</kbd><span>Silenciar a conta ativa</span></li>
@@ -103,6 +105,17 @@
       O app so organiza as janelas do jogo: ele nao clica, nao joga e nao automatiza nada por voce.
     </p>
     <p class="help-note" id="help-path"></p>
+    <p class="help-note" id="help-gpu"></p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0" />
+    <p class="help-note">
+      <strong>Tamanho original</strong> &mdash; com o botao <em>Original</em> ligado, cada conta
+      roda num viewport fixo de desktop e e reduzida para caber no quadrante, em vez de ficar
+      estreita como o jogo fica numa janela pequena. Se o layout do jogo ainda trocar, escolha
+      uma largura maior aqui. Como o app usa o zoom do Chromium em vez de esticar a
+      imagem, o texto continua nitido. O jogo troca de layout em 1281 px, entao essa e a
+      menor largura oferecida; quanto maior a largura, menor o jogo fica na tela.
+    </p>
+    <select id="fit-size" class="fit-size" title="Largura do viewport de cada conta"></select>
     <hr style="border:0;border-top:1px solid var(--line);margin:12px 0" />
     <p class="help-note">
       <strong>Diagnostico:</strong> gera um arquivo com a estrutura da pagina da conta ativa

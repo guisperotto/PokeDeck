@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('deck', {
   extInstall: () => ipcRenderer.invoke('ext:install'),
   extFolder: () => ipcRenderer.invoke('ext:folder'),
   diagSave: (data) => ipcRenderer.invoke('diag:save', data),
+  gpuStatus: () => ipcRenderer.invoke('gpu:status'),
   setKeepAwake: (on) => ipcRenderer.invoke('power:set', on),
   openExternal: (url) => ipcRenderer.invoke('shell:open', url),
   onShortcut: (cb) => ipcRenderer.on('shortcut', (_e, data) => cb(data)),
